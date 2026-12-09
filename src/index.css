@@ -1,0 +1,53 @@
+@import '@fontsource-variable/source-sans-3';
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Source Sans 3 Variable', 'Segoe UI', system-ui, sans-serif;
+
+  --color-azul-oscuro: #102b63;
+  --color-azul: #2c5da8;
+  --color-celeste: #42a9e8;
+  --color-morado: #65328b;
+  --color-violeta: #7135a0;
+  --color-magenta: #e81767;
+  --color-gris: #e9edf3;
+  --color-tinta: #1c2440;
+  --color-tenue: #5b6480;
+  --color-linea: #dfe4ee;
+  --color-campo: #eef1f7;
+
+  --shadow-suave: 0 1px 2px rgb(16 43 99 / 0.06), 0 4px 14px -6px rgb(16 43 99 / 0.12);
+  --shadow-flotante: 0 12px 40px -12px rgb(16 43 99 / 0.35);
+}
+
+@layer base {
+  html { -webkit-font-smoothing: antialiased; }
+  body { @apply bg-white text-tinta; font-feature-settings: 'tnum' 0; }
+  input[type='date']::-webkit-calendar-picker-indicator { opacity: 0.55; cursor: pointer; }
+  .fecha-icono::-webkit-calendar-picker-indicator { opacity: 0; position: absolute; right: 6px; width: 30px; height: 30px; }
+  ::selection { background: rgb(66 169 232 / 0.25); }
+}
+
+@layer components {
+  /* Campo "pastilla gris" que reproduce los espacios de la lámina de referencia */
+  .campo {
+    @apply w-full rounded-md border border-transparent bg-campo px-3 py-2 text-[15px] text-tinta outline-none transition
+      placeholder:text-slate-400 hover:border-linea focus:border-celeste focus:bg-white focus:ring-3 focus:ring-celeste/20;
+  }
+  .input {
+    @apply w-full rounded-lg border border-linea bg-white px-3 py-2 text-[15px] text-tinta outline-none transition
+      placeholder:text-slate-400 hover:border-slate-300 focus:border-celeste focus:ring-3 focus:ring-celeste/20;
+  }
+  .etiqueta { @apply mb-1.5 block text-[13px] font-semibold text-tenue; }
+  .tarjeta { @apply rounded-xl border border-linea bg-white shadow-suave; }
+}
+
+.scroll-fino::-webkit-scrollbar { height: 8px; width: 8px; }
+.scroll-fino::-webkit-scrollbar-thumb { background: #cfd6e4; border-radius: 8px; }
+
+@media print {
+  @page { size: A4 landscape; margin: 8mm; }
+  .no-print { display: none !important; }
+  body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .claqueta { box-shadow: none !important; border: none !important; zoom: 0.62; }
+}
