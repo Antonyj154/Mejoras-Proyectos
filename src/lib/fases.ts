@@ -1,4 +1,4 @@
-import { FASES, type EstadoFase, type EstadoMejora, type EstadoTarea, type NumeroFase } from '../../shared/constants';
+import type { EstadoFase, EstadoMejora, EstadoTarea, NumeroFase } from '../../shared/constants';
 
 const PALETA = {
   morado: { base: '#65328B', suave: '#F1EBF6', texto: '#65328B' },
@@ -7,9 +7,14 @@ const PALETA = {
   azulOscuro: { base: '#102B63', suave: '#E6EBF4', texto: '#102B63' },
 } as const;
 
+const CICLO = ['morado', 'celeste', 'magenta', 'azulOscuro'] as const;
+/** Color de la fase según su posición (1, 2, 3…): morado, celeste, magenta, azul oscuro y se repite. */
 export function colorFase(numero: NumeroFase) {
-  return PALETA[FASES[numero - 1].color];
+  return PALETA[CICLO[(Math.max(1, numero) - 1) % CICLO.length]];
 }
+
+/** Color semáforo de la desviación (atraso) en puntos porcentuales. */
+export const colorDesviacion = (d: number | null) => (d === null ? '#94a3b8' : d <= 0 ? '#10b981' : d <= 10 ? '#F59E0B' : '#E81767');
 
 export const estiloEstadoTarea: Record<EstadoTarea, { punto: string; pill: string }> = {
   pendiente: { punto: 'bg-slate-400', pill: 'bg-slate-100 text-slate-600 ring-slate-200' },

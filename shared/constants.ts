@@ -1,19 +1,17 @@
-/**
- * Catálogo fijo del Modelo de Gestión de Implementaciones (MGI).
- * Las seis fases son una estructura del sistema: no se crean, renombran,
- * reordenan ni eliminan desde la aplicación.
- */
-export const FASES = [
-  { numero: 1, nombre: 'Objetivo y valor', descripcion: 'Qué problema resuelve y cómo medimos el éxito', color: 'morado' },
-  { numero: 2, nombre: 'Diseño y estandarización', descripcion: 'Cómo debe operar la solución', color: 'celeste' },
-  { numero: 3, nombre: 'Habilitación y documentación', descripcion: 'Qué debe estar listo para ejecutar', color: 'magenta' },
-  { numero: 4, nombre: 'Implementación y validación', descripcion: 'Qué ya fue probado y aceptado', color: 'azulOscuro' },
-  { numero: 5, nombre: 'Adopción y transición', descripcion: 'Qué tan preparada está la operación', color: 'morado' },
-  { numero: 6, nombre: 'Resultados y estabilización', descripcion: 'Qué resultados genera y cómo se sostiene', color: 'celeste' },
-] as const;
+/** Nombre del portal. */
+export const NOMBRE_PORTAL = 'Gestión de Mejoras y Proyectos';
 
-export type NumeroFase = 1 | 2 | 3 | 4 | 5 | 6;
-export const NUMEROS_FASE: NumeroFase[] = [1, 2, 3, 4, 5, 6];
+/** Posición de una fase dentro de su mejora/proyecto (1, 2, 3…). */
+export type NumeroFase = number;
+
+/** Tipo de mejora/proyecto = plantilla con la que se creó. */
+export const TIPOS_MEJORA = [
+  { value: 'mejora', label: 'Mejora' },
+  { value: 'proyecto', label: 'Proyecto' },
+  { value: 'seguimiento', label: 'Seguimiento de actividades' },
+  { value: 'blanco', label: 'Personalizado' },
+] as const;
+export type TipoMejora = (typeof TIPOS_MEJORA)[number]['value'];
 
 export const ESTADOS_MEJORA = [
   { value: 'en_diseno', label: 'En diseño' },
@@ -44,6 +42,9 @@ export const TIPOS_COLUMNA = [
   { value: 'lista', label: 'Lista desplegable', ayuda: 'Opciones definidas por ti' },
   { value: 'check', label: 'Check', ayuda: 'Verdadero / falso' },
   { value: 'porcentaje', label: 'Porcentaje de avance', ayuda: 'Valor entre 0 % y 100 %' },
+  { value: 'moneda', label: 'Moneda', ayuda: 'Dólares con 2 decimales' },
+  { value: 'numero', label: 'Número', ayuda: 'Con o sin decimales' },
+  { value: 'usuario', label: 'Usuario', ayuda: 'Persona del equipo' },
 ] as const;
 export type TipoColumna = (typeof TIPOS_COLUMNA)[number]['value'];
 
@@ -56,4 +57,38 @@ export const LIMITES = {
   textoLargo: 4000,
   opcionesLista: 50,
   columnas: 40,
+  fases: 30,
 } as const;
+
+/** Tipos de columna que pueden usarse como «Responsable» en Próximos pasos. */
+export const TIPOS_RESPONSABLE: readonly string[] = ['texto', 'lista', 'usuario'];
+
+/* ───────────── Usuarios y roles ───────────── */
+export const ROLES = [
+  { value: 'administrador', label: 'Administrador', descripcion: 'Administra usuarios y roles. Acceso total a todas las mejoras.' },
+  { value: 'responsable', label: 'Responsable', descripcion: 'Crea, edita y elimina mejoras y tareas.' },
+  { value: 'colaborador', label: 'Colaborador', descripcion: 'Cambia estados, columnas personalizadas, evidencias y riesgos.' },
+  { value: 'observador', label: 'Observador', descripcion: 'Consulta las mejoras en las que está agregado.' },
+] as const;
+export type Rol = (typeof ROLES)[number]['value'];
+
+/** Roles que se pueden tener dentro de una mejora. */
+export const ROLES_MEJORA = ROLES.filter((r) => r.value !== 'administrador') as unknown as readonly {
+  value: RolMejora;
+  label: string;
+  descripcion: string;
+}[];
+export type RolMejora = Exclude<Rol, 'administrador'>;
+
+const NIVEL: Record<Rol, number> = { observador: 1, colaborador: 2, responsable: 3, administrador: 4 };
+export const nivelRol = (r: Rol | null | undefined) => (r ? NIVEL[r] : 0);
+
+/** Rol máximo que un usuario puede tener dentro de una mejora según su rol global. */
+export function rolMaximoEnMejora(rolGlobal: Rol | null): RolMejora | null {
+  if (!rolGlobal) return null;
+  return rolGlobal === 'administrador' ? 'responsable' : rolGlobal;
+}
+export function rolesMejoraPermitidos(rolGlobal: Rol | null): RolMejora[] {
+  const max = nivelRol(rolMaximoEnMejora(rolGlobal));
+  return ROLES_MEJORA.filter((r) => nivelRol(r.value) <= max).map((r) => r.value);
+}

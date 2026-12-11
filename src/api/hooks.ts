@@ -1,25 +1,52 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { NumeroFase } from '../../shared/constants';
-import type { MejoraDetalle, ValorColumna, Tarea, Columna, Mejora, Fase, Riesgo, OpcionLista } from '../../shared/types';
+import type { RolMejora, TipoMejora } from '../../shared/constants';
+import type { MejoraDetalle, MejoraResumen, ValorColumna, Tarea, Columna, Mejora, Fase, Riesgo, OpcionLista } from '../../shared/types';
 import { useToast } from '../components/ui/Toast';
-import * as datos from './datos';
+import { hoyISO } from '../lib/formato';
+import { http } from './http';
+
+export interface MiembroEntrada {
+  usuario_id: number;
+  rol: RolMejora;
+}
 
 export const claves = {
   lista: ['mejoras'] as const,
   detalle: (id: number) => ['mejora', id] as const,
 };
 
+/** La fecha de hoy del navegador se envía para calcular vencidas y avance esperado en su zona horaria. */
 export const useMejoras = () =>
-  useQuery({ queryKey: claves.lista, queryFn: () => datos.listarMejoras() });
+  useQuery({ queryKey: [...claves.lista, hoyISO()], queryFn: () => http<MejoraResumen[]>('GET', `/mejoras?hoy=${hoyISO()}`) });
+
+export interface NuevaFase {
+  id?: number;
+  nombre: string;
+  descripcion: string;
+}
+export interface NuevaColumna {
+  nombre: string;
+  tipo: Columna['tipo'];
+  opciones?: OpcionLista[];
+  decimales?: number | null;
+}
+export interface DatosNuevaMejora {
+  nombre: string;
+  tipo: TipoMejora;
+  fases: NuevaFase[];
+  columnas: NuevaColumna[];
+  columnas_gestion: boolean;
+  miembros?: MiembroEntrada[];
+}
 
 export const useMejora = (id: number) =>
-  useQuery({ queryKey: claves.detalle(id), queryFn: () => datos.obtenerDetalle(id), enabled: id > 0 });
+  useQuery({ queryKey: claves.detalle(id), queryFn: () => http<MejoraDetalle>('GET', `/mejoras/${id}`), enabled: id > 0 });
 
 export function useCrearMejora() {
   const qc = useQueryClient();
   const toast = useToast();
   return useMutation({
-    mutationFn: (nombre: string) => datos.crearMejora(nombre),
+    mutationFn: (v: DatosNuevaMejora) => http<MejoraDetalle>('POST', '/mejoras', v),
     onSuccess: (d) => {
       qc.setQueryData(claves.detalle(d.mejora.id), d);
       qc.invalidateQueries({ queryKey: claves.lista });
@@ -32,7 +59,7 @@ export function useEliminarMejora() {
   const qc = useQueryClient();
   const toast = useToast();
   return useMutation({
-    mutationFn: (id: number) => datos.eliminarMejora(id),
+    mutationFn: (id: number) => http<void>('DELETE', `/mejoras/${id}`),
     onSuccess: (_d, id) => {
       qc.removeQueries({ queryKey: claves.detalle(id) });
       qc.invalidateQueries({ queryKey: claves.lista });
@@ -43,11 +70,10 @@ export function useEliminarMejora() {
 }
 
 type CamposMejora = Partial<Omit<Mejora, 'id' | 'created_at' | 'updated_at'>>;
-type CamposTarea = Partial<Pick<Tarea, 'nombre' | 'estado' | 'fecha_inicio' | 'fecha_fin'>> & {
-  fase?: NumeroFase;
+type CamposTarea = Partial<Pick<Tarea, 'nombre' | 'estado' | 'fecha_inicio' | 'fecha_fin' | 'avance_real' | 'fase_id'>> & {
   valores?: Record<number, ValorColumna>;
 };
-type CamposColumna = Partial<Pick<Columna, 'nombre' | 'tipo'>> & { opciones?: OpcionLista[] };
+type CamposColumna = Partial<Pick<Columna, 'nombre' | 'tipo' | 'decimales'>> & { opciones?: OpcionLista[] };
 
 /**
  * Todas las mutaciones de una mejora devuelven su detalle completo; se escribe en la caché
@@ -57,6 +83,7 @@ type CamposColumna = Partial<Pick<Columna, 'nombre' | 'tipo'>> & { opciones?: Op
 export function useAccionesMejora(id: number) {
   const qc = useQueryClient();
   const toast = useToast();
+  const base = `/mejoras/${id}`;
 
   const m = <V,>(fn: (v: V) => Promise<MejoraDetalle>, optimista?: (d: MejoraDetalle, v: V) => MejoraDetalle) =>
     // eslint-disable-next-line react-hooks/rules-of-hooks
@@ -81,25 +108,30 @@ export function useAccionesMejora(id: number) {
 
   return {
     actualizarMejora: m(
-      (v: CamposMejora) => datos.actualizarMejora(id, v),
+      (v: CamposMejora) => http<MejoraDetalle>('PATCH', base, v),
       (d, v) => ({ ...d, mejora: { ...d.mejora, ...v } }),
     ),
     actualizarFase: m(
-      (v: { numero: NumeroFase } & Partial<Pick<Fase, 'evidencia_avance' | 'factor_evidencia'>>) => {
-        const { numero, ...resto } = v;
-        return datos.actualizarFase(id, numero, resto);
+      (v: { faseId: number } & Partial<Pick<Fase, 'evidencia_avance' | 'factor_clave_exito'>>) => {
+        const { faseId, ...resto } = v;
+        return http<MejoraDetalle>('PATCH', `${base}/fases/${faseId}`, resto);
       },
-      (d, v) => ({ ...d, fases: d.fases.map((f) => (f.numero === v.numero ? { ...f, ...v } : f)) }),
+      (d, v) => {
+        const { faseId, ...resto } = v;
+        return { ...d, fases: d.fases.map((f) => (f.id === faseId ? { ...f, ...resto } : f)) };
+      },
     ),
-    crearTarea: m((v: CamposTarea & { nombre: string; fase: NumeroFase }) => datos.crearTarea(id, v)),
+    /** Crear, renombrar, reordenar y eliminar fases en una sola operación. */
+    estructurarFases: m((fases: NuevaFase[]) => http<MejoraDetalle>('PUT', `${base}/fases`, { fases })),
+    crearTarea: m((v: CamposTarea & { nombre: string; fase_id: number }) => http<MejoraDetalle>('POST', `${base}/tareas`, v)),
     actualizarTarea: m(
       (v: { tareaId: number } & CamposTarea) => {
         const { tareaId, ...resto } = v;
-        return datos.actualizarTarea(id, tareaId, resto);
+        return http<MejoraDetalle>('PATCH', `${base}/tareas/${tareaId}`, resto);
       },
       (d, v) => {
-        const { tareaId, valores, fase, ...resto } = v;
-        if (fase !== undefined) return d; // mover de fase: esperar al servidor
+        const { tareaId, valores, fase_id, ...resto } = v;
+        if (fase_id !== undefined) return d; // mover de fase: esperar al servidor
         d.fases.forEach((f) =>
           f.tareas.forEach((t, i) => {
             if (t.id === tareaId) f.tareas[i] = { ...t, ...resto, valores: { ...t.valores, ...(valores ?? {}) } };
@@ -109,40 +141,51 @@ export function useAccionesMejora(id: number) {
       },
     ),
     eliminarTarea: m(
-      (tareaId: number) => datos.eliminarTarea(id, tareaId),
+      (tareaId: number) => http<MejoraDetalle>('DELETE', `${base}/tareas/${tareaId}`),
       (d, tareaId) => ({ ...d, fases: d.fases.map((f) => ({ ...f, tareas: f.tareas.filter((t) => t.id !== tareaId) })) }),
     ),
     reordenarTareas: m(
-      (v: { numero: NumeroFase; ids: number[] }) => datos.reordenarTareas(id, v.numero, v.ids),
+      (v: { faseId: number; ids: number[] }) => http<MejoraDetalle>('PUT', `${base}/fases/${v.faseId}/orden`, { ids: v.ids }),
       (d, v) => ({
         ...d,
         fases: d.fases.map((f) =>
-          f.numero !== v.numero
+          f.id !== v.faseId
             ? f
             : { ...f, tareas: v.ids.map((tid, i) => ({ ...f.tareas.find((t) => t.id === tid)!, orden: i })) },
         ),
       }),
     ),
-    crearColumna: m((v: Required<Pick<CamposColumna, 'nombre' | 'tipo'>> & CamposColumna) => datos.crearColumna(id, v)),
+    crearColumna: m((v: Required<Pick<CamposColumna, 'nombre' | 'tipo'>> & CamposColumna) =>
+      http<MejoraDetalle>('POST', `${base}/columnas`, v),
+    ),
     actualizarColumna: m((v: { columnaId: number } & CamposColumna) => {
       const { columnaId, ...resto } = v;
-      return datos.actualizarColumna(id, columnaId, resto);
+      return http<MejoraDetalle>('PATCH', `${base}/columnas/${columnaId}`, resto);
     }),
-    eliminarColumna: m((columnaId: number) => datos.eliminarColumna(id, columnaId)),
+    eliminarColumna: m((columnaId: number) => http<MejoraDetalle>('DELETE', `${base}/columnas/${columnaId}`)),
     reordenarColumnas: m(
-      (ids: number[]) => datos.reordenarColumnas(id, ids),
+      (ids: number[]) => http<MejoraDetalle>('PUT', `${base}/columnas/orden`, { ids }),
       (d, ids) => ({ ...d, columnas: ids.map((cid, i) => ({ ...d.columnas.find((c) => c.id === cid)!, orden: i })) }),
     ),
-    crearRiesgo: m((descripcion: string) => datos.crearRiesgo(id, descripcion)),
+    establecerMiembros: useMutation({
+      mutationFn: (miembros: MiembroEntrada[]) => http<MejoraDetalle | null>('PUT', `${base}/miembros`, { miembros }),
+      onSuccess: (d) => {
+        if (d) qc.setQueryData(claves.detalle(id), d);
+        else qc.removeQueries({ queryKey: claves.detalle(id) });
+        qc.invalidateQueries({ queryKey: claves.lista });
+      },
+      onError: (e) => toast.error(e.message),
+    }),
+    crearRiesgo: m((descripcion: string) => http<MejoraDetalle>('POST', `${base}/riesgos`, { descripcion })),
     actualizarRiesgo: m(
       (v: { riesgoId: number } & Partial<Pick<Riesgo, 'descripcion' | 'resuelto'>>) => {
         const { riesgoId, ...resto } = v;
-        return datos.actualizarRiesgo(id, riesgoId, resto);
+        return http<MejoraDetalle>('PATCH', `${base}/riesgos/${riesgoId}`, resto);
       },
       (d, v) => ({ ...d, riesgos: d.riesgos.map((r) => (r.id === v.riesgoId ? { ...r, ...v } : r)) }),
     ),
     eliminarRiesgo: m(
-      (riesgoId: number) => datos.eliminarRiesgo(id, riesgoId),
+      (riesgoId: number) => http<MejoraDetalle>('DELETE', `${base}/riesgos/${riesgoId}`),
       (d, riesgoId) => ({ ...d, riesgos: d.riesgos.filter((r) => r.id !== riesgoId) }),
     ),
   };

@@ -17,7 +17,7 @@ function IconoAlerta({ className }: { className?: string }) {
   );
 }
 
-export function RiesgosAlertas({ riesgos, acciones }: { riesgos: Riesgo[]; acciones: AccionesMejora }) {
+export function RiesgosAlertas({ riesgos, acciones, editable = true }: { riesgos: Riesgo[]; acciones: AccionesMejora; editable?: boolean }) {
   const [nuevo, setNuevo] = useState('');
   const [verResueltos, setVerResueltos] = useState(false);
   const [borrar, setBorrar] = useState<Riesgo | null>(null);
@@ -39,9 +39,11 @@ export function RiesgosAlertas({ riesgos, acciones }: { riesgos: Riesgo[]; accio
         multilinea
         filas={1}
         ariaLabel="Descripción del riesgo o alerta"
+        soloLectura={!editable}
         onGuardar={(v) => acciones.actualizarRiesgo.mutate({ riesgoId: r.id, descripcion: v })}
         className={clsx('field-sizing-content !border-transparent !bg-transparent !px-1 !py-1 text-[14.5px] focus:!bg-white', r.resuelto && 'text-slate-500 line-through decoration-slate-300')}
       />
+      {editable && (
       <div className="no-print flex shrink-0 opacity-0 transition group-focus-within:opacity-100 group-hover:opacity-100">
         <button
           className="rounded-md p-1.5 text-slate-500 hover:bg-white hover:text-emerald-600"
@@ -55,6 +57,7 @@ export function RiesgosAlertas({ riesgos, acciones }: { riesgos: Riesgo[]; accio
           <Trash2 className="size-4" />
         </button>
       </div>
+      )}
     </li>
   );
 
@@ -86,6 +89,7 @@ export function RiesgosAlertas({ riesgos, acciones }: { riesgos: Riesgo[]; accio
           </div>
         )}
 
+        {editable && (
         <form
           className="no-print mt-2 flex items-center gap-2 rounded-lg border border-dashed border-[#F3B5CA] bg-white/70 px-2 py-1 focus-within:border-magenta"
           onSubmit={(e) => (e.preventDefault(), agregar())}
@@ -103,6 +107,7 @@ export function RiesgosAlertas({ riesgos, acciones }: { riesgos: Riesgo[]; accio
             <button type="submit" className="rounded-md bg-magenta px-2.5 py-1 text-[12px] font-semibold text-white">Añadir</button>
           )}
         </form>
+        )}
       </div>
       <Confirmar
         abierto={!!borrar}
