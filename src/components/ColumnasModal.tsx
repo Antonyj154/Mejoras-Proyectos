@@ -3,9 +3,9 @@ import { restrictToParentElement, restrictToVerticalAxis } from '@dnd-kit/modifi
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import clsx from 'clsx';
-import { AlertTriangle, ArrowLeft, Calendar, CheckSquare, ChevronDown, ChevronUp, GripVertical, ListChecks, Lock, Pencil, Percent, Plus, Timer, Trash2, Type, UserRound, X } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, BarChart3, Calendar, CheckSquare, ChevronDown, ChevronUp, CircleDollarSign, GripVertical, Hash, ListChecks, Lock, Pencil, Percent, Plus, Timer, Trash2, Type, UserRound, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { TIPOS_COLUMNA, label, type TipoColumna } from '../../shared/constants';
+import { TIPOS_COLUMNA, TIPOS_RESPONSABLE, label, type TipoColumna } from '../../shared/constants';
 import type { Columna, MejoraDetalle, OpcionLista } from '../../shared/types';
 import type { AccionesMejora } from '../api/hooks';
 import { colorOpcion } from './CamposPersonalizados';
@@ -14,7 +14,51 @@ import { Boton } from './ui/Boton';
 import { Confirmar } from './ui/Confirmar';
 import { Modal } from './ui/Modal';
 
-const ICONOS: Record<TipoColumna, typeof Type> = { texto: Type, fecha: Calendar, duracion: Timer, lista: ListChecks, check: CheckSquare, porcentaje: Percent };
+export const ICONOS: Record<TipoColumna, typeof Type> = {
+  texto: Type,
+  fecha: Calendar,
+  duracion: Timer,
+  lista: ListChecks,
+  check: CheckSquare,
+  porcentaje: Percent,
+  moneda: CircleDollarSign,
+  numero: Hash,
+  usuario: UserRound,
+};
+
+export interface DatosColumna {
+  nombre: string;
+  tipo: TipoColumna;
+  opciones?: OpcionLista[];
+  decimales?: number | null;
+}
+
+/** Interruptor de las columnas de gestión (avance real, avance esperado y desviación). */
+export function InterruptorGestion({ activo, onCambiar, deshabilitado }: { activo: boolean; onCambiar: (v: boolean) => void; deshabilitado?: boolean }) {
+  return (
+    <div className={clsx('flex items-start gap-3 rounded-xl border px-4 py-3', activo ? 'border-azul/40 bg-[#EEF3FB]' : 'border-linea bg-white')}>
+      <BarChart3 className={clsx('mt-0.5 size-5 shrink-0', activo ? 'text-azul' : 'text-slate-400')} />
+      <div className="min-w-0 flex-1">
+        <div className="font-semibold text-tinta">Columnas de gestión</div>
+        <p className="text-[12.5px] leading-snug text-tenue">
+          <strong>Avance real</strong> (lo registras en cada tarea), <strong>Avance esperado</strong> (según la fecha de hoy entre el inicio y el fin de la tarea) y{' '}
+          <strong>Desviación</strong> (esperado − real; si es negativa, 0 %). Cada fase y la mejora/proyecto muestran sus promedios.
+        </p>
+      </div>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={activo}
+        aria-label="Activar columnas de gestión"
+        disabled={deshabilitado}
+        onClick={() => onCambiar(!activo)}
+        className={clsx('relative mt-0.5 h-6 w-11 shrink-0 rounded-full transition disabled:opacity-50', activo ? 'bg-azul' : 'bg-slate-300')}
+      >
+        <span className={clsx('absolute top-0.5 size-5 rounded-full bg-white shadow transition-all', activo ? 'left-[22px]' : 'left-0.5')} />
+      </button>
+    </div>
+  );
+}
 
 type Edicion = { modo: 'crear' } | { modo: 'editar'; columna: Columna } | null;
 
@@ -58,6 +102,13 @@ export function ColumnasModal({ abierto, onClose, detalle, acciones }: { abierto
           />
         ) : (
           <div>
+            <div className="mb-5">
+              <InterruptorGestion
+                activo={mejora.columnas_gestion}
+                onCambiar={(v) => acciones.actualizarMejora.mutate({ columnas_gestion: v })}
+                deshabilitado={acciones.actualizarMejora.isPending}
+              />
+            </div>
             <div className="mb-2 text-[12px] font-bold tracking-wide text-tenue uppercase">Campos básicos (siempre presentes)</div>
             <div className="mb-5 flex flex-wrap gap-2">
               {['Nombre de la tarea', 'Estado', 'Fecha de inicio', 'Fecha de fin'].map((b) => (
@@ -99,7 +150,7 @@ export function ColumnasModal({ abierto, onClose, detalle, acciones }: { abierto
             )}
             <p className="mt-4 flex items-start gap-2 text-[12.5px] text-tenue">
               <UserRound className="mt-0.5 size-3.5 shrink-0" />
-              Marca una columna de tipo Texto o Lista como «Responsable» para mostrarla en los Próximos pasos de la claqueta.
+              Marca una columna de tipo Texto, Lista o Usuario como «Responsable» para mostrarla en los Próximos pasos de la claqueta.
             </p>
           </div>
         )}
@@ -120,7 +171,7 @@ export function ColumnasModal({ abierto, onClose, detalle, acciones }: { abierto
 function FilaColumna({ col, esResponsable, onResponsable, onEditar, onEliminar }: { col: Columna; esResponsable: boolean; onResponsable: (v: boolean) => void; onEditar: () => void; onEliminar: () => void }) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: col.id });
   const Icono = ICONOS[col.tipo];
-  const puedeResponsable = col.tipo === 'texto' || col.tipo === 'lista';
+  const puedeResponsable = TIPOS_RESPONSABLE.includes(col.tipo);
   return (
     <li ref={setNodeRef} style={{ transform: CSS.Translate.toString(transform), transition }} className={clsx('flex items-center gap-3 rounded-xl border border-linea bg-white px-3 py-2.5', isDragging && 'z-10 shadow-flotante')}>
       <button ref={setActivatorNodeRef} {...attributes} {...listeners} className="cursor-grab rounded p-1 text-slate-300 hover:text-slate-500" aria-label={`Mover columna ${col.nombre}`}>
@@ -134,6 +185,7 @@ function FilaColumna({ col, esResponsable, onResponsable, onEditar, onEliminar }
         <div className="text-[12.5px] text-tenue">
           {label(TIPOS_COLUMNA, col.tipo)}
           {col.tipo === 'lista' && ` · ${col.opciones.length} ${col.opciones.length === 1 ? 'opción' : 'opciones'}`}
+          {col.tipo === 'numero' && ` · ${col.decimales ? `${col.decimales} decimales` : 'entero'}`}
         </div>
       </div>
       {puedeResponsable && (
@@ -157,8 +209,21 @@ function FilaColumna({ col, esResponsable, onResponsable, onEditar, onEliminar }
 }
 
 let secOpcion = 0;
-function FormColumna({ edicion, totalTareas, onCancelar, onGuardar, guardando }: { edicion: NonNullable<Edicion>; totalTareas: number; onCancelar: () => void; onGuardar: (d: { nombre: string; tipo: TipoColumna; opciones?: OpcionLista[] }) => void; guardando: boolean }) {
+export function FormColumna({
+  edicion,
+  totalTareas,
+  onCancelar,
+  onGuardar,
+  guardando,
+}: {
+  edicion: { modo: 'crear' } | { modo: 'editar'; columna: Pick<Columna, 'nombre' | 'tipo' | 'opciones' | 'decimales'> };
+  totalTareas: number;
+  onCancelar: () => void;
+  onGuardar: (d: DatosColumna) => void;
+  guardando: boolean;
+}) {
   const original = edicion.modo === 'editar' ? edicion.columna : null;
+  const [decimales, setDecimales] = useState<number>(original?.decimales ?? 0);
   const [nombre, setNombre] = useState(original?.nombre ?? '');
   const [tipo, setTipo] = useState<TipoColumna>(original?.tipo ?? 'texto');
   const [opciones, setOpciones] = useState<OpcionLista[]>(original?.opciones.length ? original.opciones : []);
@@ -185,7 +250,7 @@ function FormColumna({ edicion, totalTareas, onCancelar, onGuardar, guardando }:
     const limpias = opciones.map((o) => ({ ...o, label: o.label.trim() })).filter((o) => o.label);
     if (tipo === 'lista' && limpias.length === 0) return setError('Agrega al menos una opción a la lista desplegable.');
     if (new Set(limpias.map((o) => o.label.toLowerCase())).size !== limpias.length) return setError('Hay opciones repetidas.');
-    onGuardar({ nombre: nombre.trim(), tipo, ...(tipo === 'lista' ? { opciones: limpias } : {}) });
+    onGuardar({ nombre: nombre.trim(), tipo, ...(tipo === 'lista' ? { opciones: limpias } : {}), ...(tipo === 'numero' ? { decimales } : {}) });
   };
 
   const cambiaTipo = original && original.tipo !== tipo;
@@ -255,6 +320,21 @@ function FormColumna({ edicion, totalTareas, onCancelar, onGuardar, guardando }:
           </div>
         </div>
       )}
+
+      {tipo === 'numero' && (
+        <div>
+          <label className="etiqueta" htmlFor="col-decimales">Formato del número</label>
+          <select id="col-decimales" className="input max-w-xs" value={decimales} onChange={(e) => setDecimales(Number(e.target.value))}>
+            <option value={0}>Sin decimales (entero)</option>
+            {[1, 2, 3, 4].map((n) => (
+              <option key={n} value={n}>
+                {n} {n === 1 ? 'decimal' : 'decimales'}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+      {tipo === 'usuario' && <p className="text-[13px] text-tenue">Se elige de la lista de personas del equipo de la mejora o proyecto.</p>}
 
       {(cambiaTipo || quitaOpciones) && totalTareas > 0 && (
         <div className="flex gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-[13px] text-amber-800">

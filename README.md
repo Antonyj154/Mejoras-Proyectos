@@ -1,129 +1,190 @@
-# Portal de Gestión de Mejoras · MGI
+# Gestión de Mejoras y Proyectos
 
-Aplicación web para administrar las iniciativas de **Transformación y Mejora Continua** con el
-Modelo de Gestión de Implementaciones (6 fases), su **claqueta ejecutiva** interactiva y la
-gestión de tareas con **columnas personalizadas por mejora**.
+Aplicación web del área de **Transformación y Mejora Continua** para administrar mejoras y proyectos: claqueta ejecutiva
+interactiva, **fases parametrizables**, **plantillas** (Mejora, Proyecto, Seguimiento de actividades, En blanco),
+gestión de tareas con filtros y orden, **columnas de gestión** (avance real, esperado y desviación), columnas
+personalizadas y **usuarios con roles y equipos**.
 
-El sitio es estático: el navegador habla directo con **Supabase** (Postgres). No hay servidor
-que alojar.
+> ¿Vas a publicarlo? Sigue la guía paso a paso: **[docs/DESPLIEGUE.md](docs/DESPLIEGUE.md)** (GitHub + Supabase + Vercel).
+
+![Claqueta ejecutiva](docs/capturas/claqueta-hd.png)
+
+## Funcionalidades
+
+- **Inicio de sesión** con usuario y contraseña. Las claves temporales obligan a cambiar la contraseña en el primer ingreso.
+- **Registro**: la persona escribe sus nombres y apellidos y recibe su usuario y una clave temporal. Queda
+  *pendiente de rol* hasta que el Administrador le asigne uno (mientras tanto puede ingresar y cambiar su clave, pero no ve mejoras).
+- **Usuario automático**: inicial del primer nombre + primer apellido + número de letras de los dos nombres y apellidos.
+  *Anthony Joel Freyle Aroca → `afreyle22`*. Sin tildes ni espacios (ñ → n). Si ya existe, se agrega una letra: `afreyle22b`, `afreyle22c`…
+- **Administración de usuarios** (solo Administrador): crear usuarios (genera usuario + clave temporal para compartir),
+  asignar roles, restablecer contraseñas, activar/desactivar y eliminar.
+- **Equipo por mejora**: al crear o editar una mejora se agregan personas desde una **lista desplegable de usuarios existentes**,
+  con su rol dentro de esa mejora. Cada persona ve solo las mejoras donde está agregada (el Administrador ve todas).
+- Claqueta ejecutiva, tareas con estados y fechas, reordenamiento, próximos pasos automáticos,
+  riesgos y alertas y factor clave de éxito por fase.
+
+### Plantillas y fases parametrizables
+
+Al crear una mejora o proyecto, un asistente de cuatro pasos (Plantilla → Fases → Columnas → Equipo) propone la
+estructura según la plantilla, y todo se puede personalizar antes de crear:
+
+| Plantilla | Fases | Columnas personalizadas | Columnas de gestión |
+|---|---|---|:-:|
+| **Mejora** | Las 6 del Modelo de Gestión de Implementaciones | — | ✔ |
+| **Proyecto** | Inicio, Planificación, Ejecución, Seguimiento y control, Cierre | — | ✔ |
+| **Seguimiento de actividades** | Una por mes (Enero … Diciembre) | Porcentaje | — |
+| **En blanco** (tipo *Personalizado*) | Ninguna | — | — |
+
+Las fases se renombran, describen, agregan, eliminan y **reordenan arrastrando** (o con flechas), tanto al crear como
+después en el botón **Fases** (Responsable/Administrador). Eliminar una fase elimina sus tareas: el portal avisa cuántas
+se perderán y pide confirmación. Con más de seis fases, la línea de fases de la claqueta se desplaza horizontalmente.
+
+![Asistente de creación](docs/capturas/asistente-plantillas.png)
+
+![Editar fases en el asistente](docs/capturas/asistente-fases.png)
+
+### Columnas de gestión
+
+Se activan por mejora/proyecto (en el asistente o en *Configurar columnas*) y agregan tres columnas a las tareas:
+
+- **Avance real**: lo registra el equipo (0–100 %), en la tabla o en el panel de la tarea.
+- **Avance esperado**: cuánto debería llevar la tarea hoy según sus fechas, contando días completos:
+  `(hoy − inicio + 1) / (fin − inicio + 1)`. Es 0 % antes del inicio y 100 % desde la fecha de fin.
+  Ej.: del 1 al 30 de noviembre, el 15 de noviembre → 50 %. Sin ambas fechas no se calcula.
+- **Desviación**: `avance esperado − avance real`; si el resultado es negativo (vas adelantado) se muestra 0 %.
+  Verde al día, ámbar hasta 10 %, magenta por encima.
+
+Cada fase y cada mejora/proyecto muestran el **promedio** de los tres valores: el avance real promedia todas las tareas
+(sin dato cuenta como 0 %), y el esperado y la desviación promedian las tareas que tienen fecha de inicio y de fin.
+
+![Tareas con columnas de gestión](docs/capturas/tareas-gestion.png)
+
+### Columnas personalizadas
+
+Texto, Fecha, Duración, Lista desplegable, Check, Porcentaje, **Moneda** (dólares con 2 decimales),
+**Número** (entero o con 1 a 4 decimales) y **Usuario** (lista desplegable con las personas del equipo).
+Una columna de tipo Texto, Lista o Usuario se puede marcar como «Responsable» para los Próximos pasos.
+
+### Filtros y orden de tareas
+
+En *Gestión de tareas* (por fase o en «Todas»):
+
+- Búsqueda por nombre (sin distinguir mayúsculas ni tildes), filtro por estado, **Solo vencidas**,
+  y rangos de **fecha de inicio** y **fecha de fin**. Los filtros quedan en la URL y se conservan al cambiar de fase
+  con la línea de botones.
+- **Orden por cualquier columna** (básicas, personalizadas y de gestión) con clic en el encabezado o con «Ordenar por».
+  Los vacíos van al final. Mientras hay un orden activo, el reordenamiento manual (arrastrar) se desactiva.
+- En «Todas», la vista **Lista completa** muestra todas las tareas en una sola tabla con su fase, para ordenar entre fases.
+
+![Filtros y lista completa](docs/capturas/tareas-filtros.png)
+
+### Tarjetas de la vista principal
+
+Cada tarjeta muestra el tipo (Mejora, Proyecto, Seguimiento de actividades o Personalizado), el estado, el equipo,
+el avance general, una mini barra por fase, las **tareas vencidas** (fecha de fin pasada y no «Lista») y, si tiene las
+columnas de gestión activas, sus **tres porcentajes**. La lista se puede filtrar por tipo y por estado.
+
+![Lista de mejoras y proyectos](docs/capturas/lista-hd.png)
+
+### Roles
+
+El rol **global** lo asigna el Administrador y es el máximo que la persona puede tener en una mejora.
+Dentro de cada mejora se elige un rol igual o menor.
+
+| Permiso | Administrador | Responsable | Colaborador | Observador |
+|---|:-:|:-:|:-:|:-:|
+| Ver las mejoras donde está agregado | todas | ✔ | ✔ | ✔ |
+| Crear mejoras (queda como Responsable) | ✔ | ✔ | — | — |
+| Editar información general, equipo, eliminar la mejora | ✔ | ✔ | — | — |
+| Crear, editar, reordenar y eliminar tareas (nombre, fechas, fase) | ✔ | ✔ | — | — |
+| Configurar fases, columnas personalizadas y columnas de gestión | ✔ | ✔ | — | — |
+| Cambiar estado, avance real y valores de columnas personalizadas | ✔ | ✔ | ✔ | — |
+| Evidencia/avance y factor clave de éxito por fase, riesgos y alertas | ✔ | ✔ | ✔ | — |
+| Administrar usuarios y asignar roles | ✔ | — | — | — |
+
+Los permisos se validan en el **servidor** (la interfaz solo oculta lo que no corresponde).
+
+## Desarrollo local
+
+Requisitos: **Node.js 22.9 o superior** (ver `.nvmrc`). No necesitas instalar PostgreSQL.
+
+```bash
+npm install
+```
+
+```bash
+cp .env.example .env
+```
+
+```bash
+npm run dev
+```
+
+Abre http://localhost:5173. Sin `DATABASE_URL`, el servidor usa **PGlite** (PostgreSQL embebido) en `./data/pglite`,
+con exactamente el mismo esquema que en Supabase. En el primer arranque se crea el usuario `admin`: su clave es
+`ADMIN_CLAVE_INICIAL` o, si la dejaste vacía, una clave temporal que se imprime en la consola.
+
+Opcional: `npm run seed:demo` crea usuarios y mejoras de ejemplo (imprime sus claves temporales).
+
+| Comando | Qué hace |
+|---|---|
+| `npm run dev` | API (:3001) + interfaz con recarga en caliente (:5173) |
+| `npm run build` | Compila la interfaz en `dist/` |
+| `npm start` | Producción: un solo proceso sirve API e interfaz en `PORT` |
+| `npm test` | Pruebas de la API (PGlite en memoria; con `TEST_DATABASE_URL` usa un PostgreSQL real) |
+| `npm run typecheck` | Verificación de tipos |
+| `npm run verificar` | Tipos + compilación + pruebas con PGlite. La CI además usa PostgreSQL 16 |
 
 ## Arquitectura
 
 | Capa | Tecnología | Carpeta |
 |---|---|---|
 | Interfaz | React 19 + TypeScript + Tailwind CSS 4 + TanStack Query + dnd-kit | `src/` |
-| Datos | Supabase Postgres, consultado con `@supabase/supabase-js` | `src/lib/supabase.ts`, `src/api/` |
-| Esquema | Migraciones SQL, triggers y funciones `rpc` | `supabase/migrations/` |
-| Compartido | Catálogo de fases, tipos, validaciones y reglas derivadas | `shared/` |
+| API REST | Express 5 + validación zod, sesiones con cookie httpOnly | `server/` |
+| Base de datos | PostgreSQL (Supabase, pooler en modo transacción) con `pg`; PGlite en desarrollo y pruebas | `server/db.ts` |
+| Esquema | Migraciones SQL versionadas e idempotentes, al arrancar | `supabase/migrations/` |
+| Producción | Vite estático + Express en una función de Vercel | `vercel.json`, `api/` |
+| Compartido | Plantillas, roles, tipos, validaciones, reglas de negocio (gestión, vencidas) y generación de usuarios | `shared/` |
 
-Las reglas derivadas (estado y fechas de fase, avance, próximos pasos) viven en `shared/logic.ts`
-y se calculan siempre desde las tareas: no se guardan duplicadas. Cada mutación vuelve a leer el
-detalle completo de la mejora, así la claqueta y las tareas quedan sincronizadas sin recargar.
+- El servidor aplica las migraciones pendientes al arrancar (registro en la tabla `mgi_migraciones`),
+  también en Vercel, una vez por arranque en frío. Son idempotentes. El detalle del despliegue está en
+  [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
+- La app **no usa Supabase Auth ni la API REST de Supabase**: Supabase aporta el PostgreSQL. Todas las tablas tienen
+  RLS activado sin políticas y se revocan los permisos de `anon`/`authenticated`, de modo que la clave pública de
+  Supabase no da acceso a los datos. Solo el servidor, con la cadena de conexión, puede leer y escribir.
+- Las reglas derivadas (estado y fechas de fase, avance, avance esperado, desviación, vencidas, próximos pasos) viven en
+  `shared/logic.ts` y se calculan siempre desde las tareas. La fecha de «hoy» es la del navegador (se envía a la API
+  como `?hoy=AAAA-MM-DD` para las tarjetas), así coincide con la zona horaria de quien consulta. Cada mutación devuelve el detalle completo de la mejora, así la claqueta y las tareas se sincronizan al instante.
 
-Las operaciones de varios pasos (crear la mejora con sus 6 fases, reordenar, crear una columna y
-sus valores vacíos, cambiar el tipo de una columna y migrar sus valores, etc.) son funciones de
-Postgres y se llaman con `supabase.rpc`, dentro de una sola transacción.
+### Seguridad
+
+- Contraseñas con **scrypt** (sal por usuario). Las claves temporales se muestran una sola vez.
+- Sesión en cookie `httpOnly`, `SameSite=Lax` y `Secure` en producción (detrás del proxy de Vercel); en la base solo se guarda el hash SHA-256 del token.
+  Expira tras `SESION_HORAS` sin uso. Cambiar o restablecer la clave, o desactivar al usuario, cierra sus otras sesiones.
+- Protección CSRF: toda petición que modifica datos exige la cabecera `X-MGI: 1`.
+- Límite de intentos de inicio de sesión y de registros por IP. Cabeceras de seguridad (CSP, `X-Frame-Options`, etc.).
+- Siempre queda al menos un Administrador activo; nadie puede quitarse a sí mismo el rol de Administrador ni desactivarse.
 
 ### Modelo de datos
 
 ```
-fases_catalogo (numero, nombre, descripcion)          ← 6 fases fijas
-mejoras ─┬─< fases (mejora_id, numero, evidencia_avance, factor_evidencia)  UNIQUE(mejora_id, numero)
-         │      └─< tareas (fase_id, nombre, estado, fecha_inicio, fecha_fin, orden)
-         │              └─< valores (tarea_id, columna_id, valor)
-         ├─< columnas (mejora_id, nombre, tipo, opciones, orden)  ──┘
-         └─< riesgos (mejora_id, descripcion, resuelto, orden)
+usuarios (usuario único, nombres, clave_hash, rol NULL = pendiente, activo, debe_cambiar_clave)
+   └─< sesiones (token_hash, expira)
+mejoras (tipo: mejora | proyecto | seguimiento | blanco, columnas_gestion)
+   ├─< mejora_miembros (usuario_id, rol: responsable | colaborador | observador)
+   ├─< fases (nombre, descripcion, orden, evidencia_avance, factor_clave_exito)
+   │      └─< tareas (nombre, estado, fecha_inicio, fecha_fin, avance_real 0..100, orden)
+   │              └─< valores (columna_id, valor)
+   ├─< columnas (nombre, tipo, opciones jsonb, decimales, orden)
+   └─< riesgos (descripcion, resuelto)
 ```
 
-- Identificadores `bigint generated always as identity`. Fechas de negocio en `date`; marcas de tiempo en `timestamptz`.
-- Todas las relaciones usan `ON DELETE CASCADE`: eliminar una mejora elimina fases, tareas, valores, columnas y riesgos. La columna marcada como responsable usa `ON DELETE SET NULL`.
-- Un trigger impide borrar fases sueltas. Otro impide asignar a una tarea valores de columnas de otra mejora.
-- `CHECK` de estados válidos y de `fecha_fin >= fecha_inicio`.
-- Al crear una mejora, la función `crear_mejora` inserta las 6 fases en la misma transacción.
+## API (resumen)
 
-### Seguridad (RLS)
-
-La aplicación **no tiene login**. RLS está activado en todas las tablas, con políticas que dan
-acceso completo a los roles `anon` y `authenticated`. Es una herramienta interna: quien tenga la
-clave publicable puede leer y modificar los datos.
-
-**Conviene agregar Supabase Auth** y sustituir esas políticas por reglas por usuario. No desactives RLS.
-
-La clave que usa el navegador es la **clave publicable** (`sb_publishable_…`). No pongas la clave
-secreta en el frontend ni en el repositorio.
-
-## Requisitos
-
-- Node.js 20 o superior (probado con Node 22)
-- Proyecto Supabase con las migraciones aplicadas
-
-## Puesta en marcha
-
-```bash
-npm install
-npm run dev
-```
-
-Abre [http://localhost:5173/Mejoras-Proyectos/](http://localhost:5173/Mejoras-Proyectos/).
-La ruta base es la de GitHub Pages. El enrutado usa el hash (`#/mejoras/1`), así que no hace falta
-un servidor que reescriba rutas.
-
-Compilar y revisar tipos:
-
-```bash
-npm run typecheck
-npm run build
-npm run preview    # http://localhost:4173/Mejoras-Proyectos/
-```
-
-### Variables de entorno
-
-Opcionales. Si no existen, se usan los valores de `.env.example` (también están en el código):
-
-```bash
-cp .env.example .env.local
-```
-
-```
-VITE_SUPABASE_URL=https://sgfsyjkiblqpcoyvmeeo.supabase.co
-VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_DXmoCoZDBfVIxVK6umM4xw_flikuP5l
-```
-
-Vite las incrusta en el sitio al compilar. Son valores públicos. La clave publicable de este
-proyecto ya responde en la API de datos. Si alguna versión del cliente no la aceptara, sustituye
-`VITE_SUPABASE_PUBLISHABLE_KEY` por la clave anon heredada del panel (Settings → API Keys). No
-subas la clave secreta.
-
-## Supabase
-
-El proyecto ya existe y la base está vacía. Aplica estos archivos **en este orden** en el editor
-SQL (o con `supabase db push` si usas la CLI contra ese proyecto):
-
-1. `supabase/migrations/20261209220000_esquema.sql`
-2. `supabase/migrations/20261209220100_funciones.sql`
-
-El primero crea tablas, checks, cascades, triggers, RLS, permisos de `anon` / `authenticated` y
-el catálogo de las 6 fases. El segundo crea las funciones que usa la interfaz.
-
-Datos de ejemplo (opcional), después de las migraciones:
-
-3. `supabase/seed.sql`
-
-Si la mejora «Automatización de conciliaciones bancarias» ya existe, el script no duplica nada.
-
-## Despliegue en GitHub Pages
-
-El flujo `.github/workflows/pages.yml` publica `dist/` en cada push a `main`.
-
-Paso manual, una sola vez: en el repositorio, **Settings → Pages → Build and deployment → Source:
-GitHub Actions**. Sin eso el workflow no tiene dónde publicar.
-
-El sitio queda en `https://antonyj154.github.io/Mejoras-Proyectos/`.
-
-## Reglas de negocio
-
-- Una mejora se crea solo con su nombre; las 6 fases nacen en la misma transacción.
-- **Estado de fase:** sin tareas o ninguna iniciada → *Sin iniciar*; todas «Lista» → *Completada*; el resto → *En curso*.
-- **Fechas de fase:** inicio de la primera tarea y fin de la última, según el orden de la lista (solo lectura). Si alguna tarea queda fuera de ese rango se muestra un aviso.
-- **Próximos pasos:** tareas no «Lista» con fecha de fin, de la más próxima a la más lejana. El responsable sale de la columna personalizada marcada como tal (se marca sola si creas una columna de texto o lista cuyo nombre contiene «Responsable»).
-- **Columnas:** Texto, Fecha, Duración (días), Lista desplegable, Check y Porcentaje. Al cambiar el tipo se conservan los valores compatibles; los demás quedan vacíos. Máximo 40 columnas por mejora.
+- Acceso: `POST /api/auth/login` · `POST /api/auth/registro` · `GET /api/auth/sesion` · `POST /api/auth/logout` · `POST /api/auth/cambiar-clave`
+- Administración: `GET/POST /api/admin/usuarios` · `PATCH/DELETE /api/admin/usuarios/:id` · `POST /api/admin/usuarios/:id/restablecer-clave`
+- Equipos: `GET /api/usuarios/opciones` · `PUT /api/mejoras/:id/miembros`
+- Mejoras: `GET /api/mejoras?hoy=AAAA-MM-DD` · `POST /api/mejoras` (nombre, tipo, fases, columnas, columnas_gestion, miembros) · `GET/PATCH/DELETE /api/mejoras/:id`
+- Fases: `PUT /api/mejoras/:id/fases` (estructura completa: renombrar, agregar, eliminar, reordenar) · `PATCH /api/mejoras/:id/fases/:faseId` · `PUT /api/mejoras/:id/fases/:faseId/orden`
+- Tareas, columnas y riesgos: `POST/PATCH/DELETE /api/mejoras/:id/{tareas|columnas|riesgos}[/:sub]` · `PUT /api/mejoras/:id/columnas/orden`
+- Salud: `GET /api/salud`

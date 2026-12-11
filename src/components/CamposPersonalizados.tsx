@@ -1,7 +1,9 @@
 import clsx from 'clsx';
 import { Check } from 'lucide-react';
-import type { Columna, ValorColumna } from '../../shared/types';
+import { formatoMoneda, formatoNumero } from '../../shared/logic';
+import type { Columna, Miembro, ValorColumna } from '../../shared/types';
 import { fechaCorta } from '../lib/formato';
+import { Avatar } from './ui/Avatar';
 
 const COLORES_OPCION = [
   ['#E8F1FB', '#2C5DA8'],
@@ -21,10 +23,11 @@ export function Casilla({ marcado, onCambiar, etiqueta }: { marcado: boolean; on
       role="checkbox"
       aria-checked={marcado}
       aria-label={etiqueta}
+      disabled={!onCambiar}
       onClick={(e) => (e.stopPropagation(), onCambiar?.(!marcado))}
       className={clsx(
-        'flex size-[20px] items-center justify-center rounded-[5px] border-2 transition',
-        marcado ? 'border-azul bg-azul text-white' : 'border-slate-300 bg-white hover:border-azul',
+        'flex size-[20px] items-center justify-center rounded-[5px] border-2 transition disabled:cursor-default',
+        marcado ? 'border-azul bg-azul text-white' : 'border-slate-300 bg-white enabled:hover:border-azul',
       )}
     >
       {marcado && <Check className="size-3.5" strokeWidth={3} />}
@@ -45,7 +48,7 @@ export function BarraPorcentaje({ valor }: { valor: number }) {
 }
 
 /** Representación de solo lectura de un valor en la tabla de tareas. */
-export function ValorCelda({ col, valor, onCheck }: { col: Columna; valor: ValorColumna | undefined; onCheck?: (v: boolean) => void }) {
+export function ValorCelda({ col, valor, onCheck, personas }: { col: Columna; valor: ValorColumna | undefined; onCheck?: (v: boolean) => void; personas?: Record<number, string> }) {
   const vacio = valor === null || valor === undefined || valor === '';
   if (col.tipo === 'check') return <Casilla marcado={valor === true} onCambiar={onCheck} etiqueta={col.nombre} />;
   if (vacio) return <span className="text-slate-300">—</span>;
@@ -56,6 +59,19 @@ export function ValorCelda({ col, valor, onCheck }: { col: Columna; valor: Valor
       return <span className="tabular-nums">{valor} {Number(valor) === 1 ? 'día' : 'días'}</span>;
     case 'porcentaje':
       return <BarraPorcentaje valor={Number(valor)} />;
+    case 'moneda':
+      return <span className="block text-right font-medium tabular-nums">{formatoMoneda(Number(valor))}</span>;
+    case 'numero':
+      return <span className="block text-right tabular-nums">{formatoNumero(Number(valor), col.decimales)}</span>;
+    case 'usuario': {
+      const nombre = personas?.[Number(valor)] ?? 'Usuario eliminado';
+      return (
+        <span className="flex min-w-0 items-center gap-1.5">
+          <Avatar nombre={nombre} tam={22} />
+          <span className="truncate">{nombre}</span>
+        </span>
+      );
+    }
     case 'lista': {
       const i = col.opciones.findIndex((o) => o.id === valor);
       if (i < 0) return <span className="text-slate-300">—</span>;
@@ -68,8 +84,70 @@ export function ValorCelda({ col, valor, onCheck }: { col: Columna; valor: Valor
 }
 
 /** Editor de un valor personalizado (formulario de tarea). */
-export function EditorValor({ col, valor, onCambiar, id }: { col: Columna; valor: ValorColumna | undefined; onCambiar: (v: ValorColumna) => void; id: string }) {
+export function EditorValor({
+  col,
+  valor,
+  onCambiar,
+  id,
+  miembros = [],
+  personas = {},
+}: {
+  col: Columna;
+  valor: ValorColumna | undefined;
+  onCambiar: (v: ValorColumna) => void;
+  id: string;
+  miembros?: Miembro[];
+  personas?: Record<number, string>;
+}) {
+  const numeroTexto = valor === null || valor === undefined ? '' : String(valor);
   switch (col.tipo) {
+    case 'moneda':
+      return (
+        <div className="relative">
+          <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-sm font-semibold text-tenue">$</span>
+          <input
+            id={id}
+            type="number"
+            step={0.01}
+            inputMode="decimal"
+            className="input pr-14 pl-7 text-right tabular-nums"
+            value={numeroTexto}
+            onChange={(e) => onCambiar(e.target.value === '' ? null : Number(e.target.value))}
+            onBlur={(e) => e.target.value !== '' && onCambiar(Math.round(Number(e.target.value) * 100) / 100)}
+          />
+          <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-[12px] text-tenue">USD</span>
+        </div>
+      );
+    case 'numero': {
+      const dec = col.decimales ?? 0;
+      return (
+        <input
+          id={id}
+          type="number"
+          step={dec ? 1 / 10 ** dec : 1}
+          inputMode={dec ? 'decimal' : 'numeric'}
+          className="input text-right tabular-nums"
+          value={numeroTexto}
+          onChange={(e) => onCambiar(e.target.value === '' ? null : Number(e.target.value))}
+          onBlur={(e) => e.target.value !== '' && onCambiar(Math.round(Number(e.target.value) * 10 ** dec) / 10 ** dec)}
+        />
+      );
+    }
+    case 'usuario': {
+      const actual = valor === null || valor === undefined ? null : Number(valor);
+      const fuera = actual !== null && !miembros.some((m) => m.usuario_id === actual);
+      return (
+        <select id={id} className="input" value={actual ?? ''} onChange={(e) => onCambiar(e.target.value ? Number(e.target.value) : null)}>
+          <option value="">— Sin asignar —</option>
+          {fuera && <option value={actual!}>{personas[actual!] ?? 'Usuario eliminado'} (ya no está en el equipo)</option>}
+          {miembros.map((m) => (
+            <option key={m.usuario_id} value={m.usuario_id}>
+              {m.nombre} · {m.usuario}
+            </option>
+          ))}
+        </select>
+      );
+    }
     case 'texto':
       return <input id={id} className="input" maxLength={4000} value={(valor as string) ?? ''} onChange={(e) => onCambiar(e.target.value || null)} />;
     case 'fecha':

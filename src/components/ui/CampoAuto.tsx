@@ -14,6 +14,8 @@ interface Props {
   tipo?: InputHTMLAttributes<HTMLInputElement>['type'];
   /** ms de espera mientras se escribe antes de guardar (0 = solo al salir del campo) */
   espera?: number;
+  /** Solo lectura (sin permiso para editar). */
+  soloLectura?: boolean;
 }
 
 /**
@@ -33,6 +35,7 @@ export function CampoAuto({
   ariaLabel,
   tipo = 'text',
   espera = 800,
+  soloLectura,
 }: Props) {
   const [local, setLocal] = useState(valor);
   const editando = useRef(false);
@@ -72,12 +75,13 @@ export function CampoAuto({
 
   const comunes = {
     value: local,
-    placeholder,
+    placeholder: soloLectura ? '—' : placeholder,
     maxLength,
     'aria-label': ariaLabel,
+    readOnly: soloLectura,
     onFocus: () => (editando.current = true),
     onBlur: salir,
-    className: clsx('campo', className),
+    className: clsx('campo', soloLectura && 'campo-lectura', className),
   };
 
   if (multilinea)
@@ -87,6 +91,7 @@ export function CampoAuto({
     <input
       {...comunes}
       type={tipo}
+      disabled={soloLectura && tipo === 'date'}
       onChange={(e) => (tipo === 'date' ? (setLocal(e.target.value), (ultimoGuardado.current !== e.target.value && onGuardar(e.target.value)), (ultimoGuardado.current = e.target.value)) : cambiar(e.target.value))}
       onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
     />

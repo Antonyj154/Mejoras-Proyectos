@@ -16,7 +16,7 @@ function IconoDobleFlecha() {
 }
 
 /** Se alimenta solo de las tareas: no "Lista" y con fecha de fin, ordenadas por fecha de fin. */
-export function ProximosPasos({ detalle, abrirColumnas }: { detalle: MejoraDetalle; abrirColumnas: () => void }) {
+export function ProximosPasos({ detalle, abrirColumnas }: { detalle: MejoraDetalle; abrirColumnas?: () => void }) {
   const navigate = useNavigate();
   const pasos = proximosPasos(detalle);
   const sinColumnaResp = detalle.mejora.columna_responsable_id === null;
@@ -52,7 +52,7 @@ export function ProximosPasos({ detalle, abrirColumnas }: { detalle: MejoraDetal
                 return (
                   <li key={p.tarea.id}>
                     <button
-                      onClick={() => navigate(`/mejoras/${detalle.mejora.id}/fases/${p.fase.numero}?tarea=${p.tarea.id}`)}
+                      onClick={() => navigate(`/mejoras/${detalle.mejora.id}/fases/${p.fase.id}?tarea=${p.tarea.id}`)}
                       className="grid w-full grid-cols-[minmax(0,1.75fr)_44px_minmax(0,1fr)_94px] items-center border-b border-slate-100 text-left text-[13.5px] transition last:border-0 hover:bg-[#F8F6FD]"
                       title={`${p.tarea.nombre} — ${p.fase.nombre}`}
                     >
@@ -77,7 +77,7 @@ export function ProximosPasos({ detalle, abrirColumnas }: { detalle: MejoraDetal
             </ul>
           )}
         </div>
-        {sinColumnaResp && pasos.length > 0 && (
+        {sinColumnaResp && pasos.length > 0 && abrirColumnas && (
           <p className="no-print mt-2 px-1 text-[12px] text-slate-500">
             La columna «Responsable» se toma de las columnas personalizadas.{' '}
             <button className="font-semibold text-violeta hover:underline" onClick={abrirColumnas}>Configurar</button>

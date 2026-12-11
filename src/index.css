@@ -34,10 +34,18 @@
     @apply w-full rounded-md border border-transparent bg-campo px-3 py-2 text-[15px] text-tinta outline-none transition
       placeholder:text-slate-400 hover:border-linea focus:border-celeste focus:bg-white focus:ring-3 focus:ring-celeste/20;
   }
+  .campo-lectura,
+  .campo-lectura:hover,
+  .campo-lectura:focus {
+    @apply cursor-default border-transparent ring-0;
+  }
+  .campo-lectura:focus { @apply bg-campo; }
+  .campo-lectura:disabled { @apply opacity-100; }
   .input {
     @apply w-full rounded-lg border border-linea bg-white px-3 py-2 text-[15px] text-tinta outline-none transition
       placeholder:text-slate-400 hover:border-slate-300 focus:border-celeste focus:ring-3 focus:ring-celeste/20;
   }
+  .input:disabled { @apply cursor-default border-linea bg-slate-50 text-tinta hover:border-linea; }
   .etiqueta { @apply mb-1.5 block text-[13px] font-semibold text-tenue; }
   .tarjeta { @apply rounded-xl border border-linea bg-white shadow-suave; }
 }
