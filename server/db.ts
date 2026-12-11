@@ -10,6 +10,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { attachDatabasePool } from '@vercel/functions';
 import pg from 'pg';
+import { migracionesEmbebidas } from './migraciones-embebidas';
 
 export interface Db {
   /** Ejecuta SQL con parámetros $1, $2… y devuelve las filas. */
@@ -109,10 +110,16 @@ export async function conectarPg(url: string): Promise<Db> {
 }
 
 export function carpetaMigraciones() {
-  const candidatos = [
-    path.resolve(process.cwd(), 'supabase/migrations'),
-    fileURLToPath(new URL('../supabase/migrations/', import.meta.url)),
-  ];
+  const candidatos = [path.resolve(process.cwd(), 'supabase/migrations')];
+  // En el paquete, import.meta.url es server/handler.js → ../supabase/migrations.
+  const url = import.meta.url;
+  if (url) {
+    try {
+      candidatos.push(fileURLToPath(new URL('../supabase/migrations/', url)));
+    } catch {
+      /* sin URL de módulo */
+    }
+  }
   return candidatos.find((c) => fs.existsSync(c)) ?? candidatos[0];
 }
 
@@ -181,15 +188,23 @@ export function sentenciasSQL(sql: string): string[] {
   return sentencias;
 }
 
+/** Archivos .sql del disco, o los que esbuild dejó dentro del paquete de la función. */
+export function leerMigraciones(carpeta = carpetaMigraciones()) {
+  if (fs.existsSync(carpeta)) {
+    const archivos = fs
+      .readdirSync(carpeta)
+      .filter((f) => f.endsWith('.sql'))
+      .sort()
+      .map((archivo) => ({ archivo, sql: fs.readFileSync(path.join(carpeta, archivo), 'utf8') }));
+    if (archivos.length) return archivos;
+  }
+  if (migracionesEmbebidas?.length) return migracionesEmbebidas;
+  throw new Error(`No se encontró la carpeta de migraciones: ${carpeta}`);
+}
+
 /** Aplica, en orden, los archivos de supabase/migrations que aún no se hayan aplicado. */
 export async function migrar(db: Db, carpeta = carpetaMigraciones()) {
-  if (!fs.existsSync(carpeta)) throw new Error(`No se encontró la carpeta de migraciones: ${carpeta}`);
-  const archivos = fs
-    .readdirSync(carpeta)
-    .filter((f) => f.endsWith('.sql'))
-    .sort()
-    .map((archivo) => ({ archivo, sql: fs.readFileSync(path.join(carpeta, archivo), 'utf8') }));
-  if (!archivos.length) throw new Error(`No hay migraciones en ${carpeta}`);
+  const archivos = leerMigraciones(carpeta);
   const nuevas: string[] = [];
   await db.tx(async (t) => {
     await t.query(`create table if not exists mgi_migraciones (

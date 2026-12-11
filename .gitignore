@@ -19,6 +19,7 @@ Thumbs.db
 
 # Paquetes generados
 *.zip
+server/handler.js
 
 # Vercel
 .vercel/
