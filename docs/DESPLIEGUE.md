@@ -12,7 +12,7 @@ Navegador ──HTTPS──▶ Vercel (estáticos de Vite + función Node con Ex
 ```
 
 La interfaz compilada se sirve desde la CDN. Todo `/api/*` lo atiende **una** función
-(`api/[...path].ts`), que exporta la app de Express. El resto de las rutas cae en `index.html`
+(`api/[...path].js`), que carga el paquete `server/handler.js` generado por `npm run build`. El resto de las rutas cae en `index.html`
 (la aplicación es una SPA con `BrowserRouter` y base `/`).
 
 El esquema no se pega a mano: en cada arranque en frío la función aplica
@@ -104,7 +104,7 @@ Tras el primer despliegue, abre `https://<proyecto>.vercel.app/api/salud`. Debe 
 | Petición | Quién responde |
 |---|---|
 | `/assets/…`, `favicon.svg` y el resto de archivos de `dist/` | CDN, como archivos estáticos |
-| `/api/*` | La función `api/[...path].ts` (Express). El archivo ya cubre esas rutas; no hace falta reescribirlas a otra URL, porque una reescritura cambiaría la ruta que ve Express |
+| `/api/*` | La función `api/[...path].js`. Solo importa `server/handler.js` (la API empaquetada en un archivo). No reescribas `/api/*` a otra URL: Express tiene que ver la ruta original |
 | Cualquier otra ruta (`/`, `/registro`, `/mejoras/1`, …) | `index.html` (rewrite del `vercel.json`) |
 
 `npm run dev` y `npm start` no cambian: en local Express escucha `PORT` (3001) y, si existe `dist/`, también sirve la interfaz. Sin `DATABASE_URL`, el desarrollo sigue usando PGlite. Esa dependencia no entra en el paquete de la función (`excludeFiles`).
@@ -133,7 +133,7 @@ Vercel además inyecta `VERCEL`, `VERCEL_ENV` y `VERCEL_URL`. No las definas a m
 
 ## 6. Migraciones
 
-Corren solas, en el primer request de cada instancia, dentro de una transacción:
+`npm run build` deja la API en un solo archivo, `server/handler.js`, y la entrada `api/[...path].js` lo importa con extensión `.js` (Node ESM). Las migraciones van dentro de ese archivo y también en `supabase/migrations`, que Vercel copia a la función. Corren solas, en el primer request de cada instancia, dentro de una transacción:
 
 1. `supabase/migrations/20261210000000_esquema_inicial.sql`
 2. `supabase/migrations/20261211000000_fases_plantillas_gestion.sql`

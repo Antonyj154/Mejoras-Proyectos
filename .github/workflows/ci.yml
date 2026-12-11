@@ -49,3 +49,13 @@ jobs:
           DATABASE_POOL_MAX: "1"
           SESION_HORAS: "12"
           TRUST_PROXY: "1"
+      - name: Función empaquetada con node (sin tsx)
+        run: node scripts/probar-funcion-node.mjs
+        env:
+          DATABASE_URL: postgres://mgi_app:mgi_app@localhost:5432/mgi_vercel
+          NODE_ENV: production
+          ADMIN_USUARIO: admin
+          ADMIN_CLAVE_INICIAL: ClaveInicial9
+          DATABASE_POOL_MAX: "1"
+          SESION_HORAS: "12"
+          TRUST_PROXY: "1"

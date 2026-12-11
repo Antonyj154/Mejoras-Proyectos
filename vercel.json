@@ -21,7 +21,7 @@
     }
   ],
   "functions": {
-    "api/[...path].ts": {
+    "api/[...path].js": {
       "includeFiles": "supabase/migrations/**/*.sql",
       "excludeFiles": "node_modules/@electric-sql/**"
     }

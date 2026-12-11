@@ -9,7 +9,7 @@
   },
   "scripts": {
     "dev": "concurrently -k -n api,web -c magenta,cyan \"tsx watch --env-file-if-exists=.env server/index.ts\" \"vite\"",
-    "build": "vite build",
+    "build": "vite build && node scripts/empaquetar-api.mjs",
     "start": "tsx server/index.ts",
     "typecheck": "tsc --noEmit",
     "seed:demo": "tsx --env-file-if-exists=.env scripts/seed-demo.ts",
@@ -44,6 +44,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
     "concurrently": "^10.1.0",
+    "esbuild": "^0.28.2",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",
     "vite": "^8.4.2"
