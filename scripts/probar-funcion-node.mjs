@@ -1,6 +1,6 @@
 /**
  * Arranca el handler ya compilado con node (sin tsx), en un directorio que imita /var/task:
- * api/[...path].js, server/handler.js y, en una pasada, supabase/migrations.
+ * api/index.js, server/handler.js y, en una pasada, supabase/migrations.
  * La segunda pasada no copia los .sql: tienen que salir del paquete.
  */
 import { spawn } from 'node:child_process';
@@ -23,7 +23,7 @@ if (!process.env.DATABASE_URL || !process.env.ADMIN_CLAVE_INICIAL) {
 function preparar(destino, conSql) {
   fs.mkdirSync(path.join(destino, 'api'), { recursive: true });
   fs.mkdirSync(path.join(destino, 'server'), { recursive: true });
-  fs.copyFileSync(path.join(raiz, 'api/[...path].js'), path.join(destino, 'api/[...path].js'));
+  fs.copyFileSync(path.join(raiz, 'api/index.js'), path.join(destino, 'api/index.js'));
   fs.copyFileSync(handler, path.join(destino, 'server/handler.js'));
   // Como en la función de Vercel: las dependencias están junto al código, no hace falta tsx.
   fs.symlinkSync(path.join(raiz, 'node_modules'), path.join(destino, 'node_modules'), 'dir');
@@ -38,7 +38,7 @@ function preparar(destino, conSql) {
   fs.writeFileSync(
     path.join(destino, 'arrancar.mjs'),
     `import http from 'node:http';
-import handler from './api/[...path].js';
+import handler from './api/index.js';
 const server = http.createServer((req, res) => { void handler(req, res); });
 server.listen(0, '127.0.0.1', () => process.stdout.write('LISTO ' + server.address().port + '\\n'));
 `,
@@ -95,6 +95,17 @@ async function comprobar(base) {
   if (login.estado !== 200) throw new Error(`login → ${login.estado} ${login.texto}`);
   if (login.json?.usuario?.usuario !== usuario) throw new Error(`login inesperado: ${login.texto}`);
   if (process.env.NODE_ENV === 'production' && !/Secure/i.test(login.cookies)) throw new Error(`cookie sin Secure: ${login.cookies}`);
+  // La reescritura de Vercel entrega /api?__ruta=auth/login en vez de /api/auth/login.
+  const malo = await pedir(base, '/api?__ruta=auth/login', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-mgi': '1' },
+    body: JSON.stringify({ usuario: 'admin', clave: 'clave-incorrecta' }),
+  });
+  if (malo.estado !== 401 || !malo.json?.error) throw new Error(`login reescrito → ${malo.estado} ${malo.texto}`);
+  const sesion = await pedir(base, '/api?__ruta=auth/sesion');
+  if (sesion.estado !== 401 || !sesion.json?.error) throw new Error(`sesión reescrita → ${sesion.estado} ${sesion.texto}`);
+  const mejora = await pedir(base, '/api?__ruta=mejoras/1');
+  if (mejora.estado !== 401 || !mejora.json?.error) throw new Error(`mejora reescrita → ${mejora.estado} ${mejora.texto}`);
 }
 
 async function ronda(conSql) {
