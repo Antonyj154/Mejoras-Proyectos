@@ -5,6 +5,7 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'reac
 import { ESTADOS_TAREA } from '../../shared/constants';
 import { estadoFase, estaVencida, metricasGestion } from '../../shared/logic';
 import type { Tarea } from '../../shared/types';
+import { MenuExcel } from '../components/Excel';
 import { ResumenGestion } from '../components/Gestion';
 import { IconoEstadoFase, NumeroFaseCirculo } from '../components/Indicadores';
 import { TareaPanel, type EstadoPanel } from '../components/TareaPanel';
@@ -126,6 +127,7 @@ export function TareasPage() {
             <Boton onClick={() => navigate(`/mejoras/${mejora.id}`)}>
               <ArrowLeft className="size-4" /> Volver a claqueta
             </Boton>
+            <MenuExcel detalle={detalle} />
             {detalle.permisos.editar && fases.length > 0 && (
               <Boton variante="primario" onClick={() => setPanel({ modo: 'crear', faseId: fase?.id ?? fases[0].id })}>
                 <Plus className="size-4" /> Nueva tarea

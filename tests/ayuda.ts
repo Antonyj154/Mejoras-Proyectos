@@ -48,6 +48,11 @@ export function cliente(base: string) {
     patch: (ruta: string, c: unknown) => llamar('PATCH', ruta, c),
     put: (ruta: string, c: unknown) => llamar('PUT', ruta, c),
     del: (ruta: string) => llamar('DELETE', ruta),
+    /** GET de un archivo binario (p. ej. Excel): devuelve estado, cabeceras y contenido. */
+    async descargar(ruta: string) {
+      const r = await fetch(base + ruta, { headers: cookie ? { cookie } : {} });
+      return { s: r.status, tipo: r.headers.get('content-type') ?? '', disposicion: r.headers.get('content-disposition') ?? '', buf: Buffer.from(await r.arrayBuffer()) };
+    },
     /** Inicia sesión y, si es la primera vez, cambia la clave temporal. */
     async entrar(usuario: string, clave: string, nueva = 'ClaveNueva1') {
       const r = await llamar('POST', '/auth/login', { usuario, clave });

@@ -23,6 +23,7 @@ import type { Columna, Fase, Mejora, MejoraDetalle, MejoraResumen, Miembro, MiRo
 import { nombreCorto } from '../shared/usuarios';
 import type { Db } from './db';
 import { ErrorValidacion, NoEncontrado } from './errores';
+import type { TareaImportada } from './excel';
 import { convertirValor, deserializarValor, serializarValor } from './valores';
 
 export interface Actor {
@@ -413,6 +414,80 @@ export function crearRepositorio(raiz: Db) {
   const siguienteOrden = async (db: Db, fid: number) =>
     (await uno<{ o: number }>(db, 'select coalesce(max(orden), -1) + 1 as o from tareas where fase_id = $1', [fid]))!.o;
 
+  /**
+   * Inserta muchas tareas de una vez (importación desde Excel) en una sola transacción:
+   * o entran todas o ninguna. Usa `unnest` para no enviar una sentencia por tarea.
+   */
+  async function importarTareas(mejoraId: number, tareas: TareaImportada[]): Promise<number> {
+    if (!tareas.length) return 0;
+    return raiz.tx(async (db) => {
+      await mejoraExiste(db, mejoraId);
+      const fasesValidas = new Set((await db.query<{ id: number }>('select id from fases where mejora_id = $1 for update', [mejoraId])).map((f) => f.id));
+      const cols = await columnasDe(db, mejoraId);
+      const equipo = new Set((await db.query<{ usuario_id: number }>('select usuario_id from mejora_miembros where mejora_id = $1', [mejoraId])).map((r) => r.usuario_id));
+      // Siguiente posición libre en cada fase.
+      const siguiente = new Map<number, number>();
+      for (const r of await db.query<{ fase_id: number; o: number }>(
+        `select f.id as fase_id, coalesce(max(t.orden), -1) + 1 as o from fases f left join tareas t on t.fase_id = f.id where f.mejora_id = $1 group by f.id`,
+        [mejoraId],
+      ))
+        siguiente.set(r.fase_id, Number(r.o));
+      const orden: number[] = [];
+      for (const t of tareas) {
+        if (!fasesValidas.has(t.fase_id)) throw new ErrorValidacion(`Fila ${t.fila}: la fase ya no existe. Vuelve a validar el archivo.`);
+        if (t.nombre.length > LIMITES.nombre || !t.nombre.trim()) throw new ErrorValidacion(`Fila ${t.fila}: nombre de tarea no válido`);
+        const o = siguiente.get(t.fase_id) ?? 0;
+        siguiente.set(t.fase_id, o + 1);
+        orden.push(o);
+      }
+      // Los valores se serializan y validan con las mismas reglas que la edición manual.
+      const serializados = tareas.map((t) =>
+        cols.map((c) => {
+          const v = t.valores[c.id] ?? null;
+          if (c.tipo === 'usuario' && v !== null && !equipo.has(Number(v)))
+            throw new ErrorValidacion(`Fila ${t.fila}, columna "${c.nombre}": la persona debe pertenecer al equipo`);
+          try {
+            return serializarValor(c, v);
+          } catch (e) {
+            throw new ErrorValidacion(`Fila ${t.fila}: ${(e as Error).message}`);
+          }
+        }),
+      );
+      const creadas = await db.query<{ id: number; fase_id: number; orden: number }>(
+        `insert into tareas (fase_id, nombre, estado, fecha_inicio, fecha_fin, avance_real, orden)
+         select * from unnest($1::int[], $2::text[], $3::text[], $4::date[], $5::date[], $6::smallint[], $7::int[])
+         returning id, fase_id, orden`,
+        [
+          tareas.map((t) => t.fase_id),
+          tareas.map((t) => t.nombre.trim()),
+          tareas.map((t) => t.estado),
+          tareas.map((t) => t.fecha_inicio),
+          tareas.map((t) => t.fecha_fin),
+          tareas.map((t) => t.avance_real),
+          orden,
+        ],
+      );
+      // fase + orden identifica cada tarea nueva (no se depende del orden de RETURNING).
+      const idDe = new Map(creadas.map((r) => [`${r.fase_id}|${r.orden}`, r.id]));
+      if (cols.length) {
+        const tareaIds: number[] = [];
+        const columnaIds: number[] = [];
+        const valores: (string | null)[] = [];
+        tareas.forEach((t, i) => {
+          const id = idDe.get(`${t.fase_id}|${orden[i]}`)!;
+          cols.forEach((c, j) => {
+            tareaIds.push(id);
+            columnaIds.push(c.id);
+            valores.push(serializados[i][j]);
+          });
+        });
+        await db.query(`insert into valores (tarea_id, columna_id, valor) select * from unnest($1::int[], $2::int[], $3::text[])`, [tareaIds, columnaIds, valores]);
+      }
+      await tocar(db, mejoraId);
+      return creadas.length;
+    });
+  }
+
   async function crearTarea(mejoraId: number, data: z.infer<typeof crearTareaSchema>): Promise<number> {
     return raiz.tx(async (db) => {
       const fid = await faseDeMejora(db, mejoraId, data.fase_id);
@@ -595,6 +670,7 @@ export function crearRepositorio(raiz: Db) {
     actualizarFase,
     estructurarFases,
     crearTarea,
+    importarTareas,
     actualizarTarea,
     eliminarTarea,
     reordenarTareas,

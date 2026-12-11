@@ -18,13 +18,16 @@ import {
   crearUsuarioSchema,
   estructuraFasesSchema,
   hoySchema,
+  importarExcelSchema,
   loginSchema,
   registroSchema,
   reordenarSchema,
 } from '../shared/schemas';
 import type { Sesion, Usuario } from '../shared/types';
 import type { Db } from './db';
+import { TAMANO_MAXIMO_EXCEL } from '../shared/constants';
 import { ErrorHttp, ErrorValidacion, NoAutenticado, SinPermiso } from './errores';
+import { cabeceraArchivo, generarExportacion, generarPlantilla, leerLibro, validarHoja } from './excel';
 import { limitador } from './limitador';
 import { crearRepositorio, type Actor } from './repo';
 import { crearRepoUsuarios } from './usuarios';
@@ -77,6 +80,9 @@ export function crearApp(db: Db, opciones: { estaticos?: string } = {}) {
   });
   // Vercel puede entregar el JSON ya leído (getter de request.body). Si lo hay, no se vuelve a leer el stream.
   const analizarJson = express.json({ limit: '1mb' });
+  // La importación de Excel trae el archivo (máx. 3 MB) en base64 dentro del JSON.
+  const analizarJsonExcel = express.json({ limit: '5mb' });
+  const RUTA_IMPORTAR = /^\/api\/mejoras\/\d+\/excel\/importar\/?$/;
   app.use((req, res, next) => {
     const tipo = req.headers['content-type'];
     const esJson = typeof tipo === 'string' && tipo.includes('application/json');
@@ -89,7 +95,7 @@ export function crearApp(db: Db, opciones: { estaticos?: string } = {}) {
         return next(new ErrorValidacion('El cuerpo JSON no es válido'));
       }
     }
-    return analizarJson(req, res, next);
+    return (RUTA_IMPORTAR.test(req.path) ? analizarJsonExcel : analizarJson)(req, res, next);
   });
 
   const api = express.Router();
@@ -254,6 +260,46 @@ export function crearApp(db: Db, opciones: { estaticos?: string } = {}) {
     res.json(await detalle(req, id));
   });
 
+  /* ───────────── Excel: plantilla, exportación e importación ───────────── */
+  const TIPO_XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+  const enviarXlsx = (res: Response, nombre: string, buffer: Buffer) => {
+    res.setHeader('Content-Type', TIPO_XLSX);
+    res.setHeader('Content-Disposition', cabeceraArchivo(nombre));
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Content-Length', String(buffer.length));
+    res.end(buffer);
+  };
+  const fechaDe = (req: ReqAuth) => {
+    const hoy = hoySchema.safeParse(req.query.hoy);
+    return hoy.success ? hoy.data : new Date().toISOString().slice(0, 10);
+  };
+  // La plantilla depende de las fases y columnas actuales de la mejora.
+  api.get('/mejoras/:id/excel/plantilla', async (req: ReqAuth, res) => {
+    const d = await detalle(req, await exigir(req, 'editar'));
+    enviarXlsx(res, `Plantilla tareas - ${d.mejora.nombre}`, await generarPlantilla(d));
+  });
+  api.get('/mejoras/:id/excel/exportar', async (req: ReqAuth, res) => {
+    const d = await detalle(req, await exigir(req, 'ver'));
+    const hoy = fechaDe(req);
+    enviarXlsx(res, `${d.mejora.nombre} - tareas ${hoy}`, await generarExportacion(d, hoy));
+  });
+  // confirmar=false: solo valida. confirmar=true: valida de nuevo e importa todo o nada.
+  api.post('/mejoras/:id/excel/importar', async (req: ReqAuth, res) => {
+    const id = await exigir(req, 'editar');
+    const { archivo, confirmar } = parse(importarExcelSchema, req.body);
+    const buffer = Buffer.from(archivo.replace(/^data:[^,]*,/, ''), 'base64');
+    if (!buffer.length) throw new ErrorValidacion('El archivo está vacío');
+    if (buffer.length > TAMANO_MAXIMO_EXCEL) throw new ErrorValidacion('El archivo supera los 3 MB');
+    const hoja = await leerLibro(buffer);
+    if ('error' in hoja) throw new ErrorValidacion(hoja.error);
+    const d = await detalle(req, id);
+    const { resultado, tareas } = validarHoja(hoja.encabezados, hoja.filas, d);
+    if (!confirmar) return res.json(resultado);
+    if (resultado.errores.length) throw new ErrorValidacion(`El archivo tiene errores (${resultado.errores.length}). Corrígelos y vuelve a validarlo.`);
+    const importadas = await repo.importarTareas(id, tareas);
+    res.json({ ...resultado, importadas, detalle: await detalle(req, id) });
+  });
+
   api.post('/mejoras/:id/tareas', async (req: ReqAuth, res) => {
     const id = await exigir(req, 'editar');
     await repo.crearTarea(id, parse(crearTareaSchema, req.body));
@@ -319,8 +365,8 @@ export function crearApp(db: Db, opciones: { estaticos?: string } = {}) {
   }
 
   app.use((err: Error & { status?: number; codigo?: string; type?: string; code?: string }, _req: Request, res: Response, _next: NextFunction) => {
-    let status = err instanceof ErrorHttp ? err.status : err.type === 'entity.parse.failed' ? 400 : 500;
-    let mensaje = err.message;
+    let status = err instanceof ErrorHttp ? err.status : err.type === 'entity.parse.failed' ? 400 : err.type === 'entity.too.large' ? 413 : 500;
+    let mensaje = err.type === 'entity.too.large' ? 'El contenido enviado es demasiado grande' : err.message;
     // Violaciones de restricciones de PostgreSQL → 400 con mensaje legible.
     if (status === 500 && typeof err.code === 'string' && /^(23|P0)/.test(err.code)) {
       status = 400;

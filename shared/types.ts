@@ -182,3 +182,25 @@ export interface Credenciales {
   nombre: string;
   clave_temporal: string;
 }
+
+/* ───────────── Importación desde Excel ───────────── */
+export interface ProblemaImportacion {
+  /** Fila de la hoja (como la ve el usuario en Excel); null si es del archivo completo. */
+  fila: number | null;
+  columna: string | null;
+  mensaje: string;
+}
+export interface ResultadoImportacion {
+  /** Filas con datos encontradas en la hoja «Tareas». */
+  total: number;
+  /** Filas sin errores (las que se importarían). */
+  validas: number;
+  errores: ProblemaImportacion[];
+  /** Avisos que no impiden importar (redondeos, columnas ignoradas, posibles duplicados). */
+  avisos: ProblemaImportacion[];
+  /** Cuántas tareas irían a cada fase. */
+  por_fase: { fase: string; tareas: number }[];
+  /** Solo al confirmar: tareas creadas y detalle actualizado. */
+  importadas?: number;
+  detalle?: MejoraDetalle;
+}
