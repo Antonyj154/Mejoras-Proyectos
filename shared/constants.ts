@@ -51,6 +51,9 @@ export type TipoColumna = (typeof TIPOS_COLUMNA)[number]['value'];
 export const label = <T extends { value: string; label: string }>(list: readonly T[], value: string | null | undefined) =>
   list.find((i) => i.value === value)?.label ?? '';
 
+/** Tamaño máximo del Excel a importar (3 MB). */
+export const TAMANO_MAXIMO_EXCEL = 3 * 1024 * 1024;
+
 export const LIMITES = {
   nombre: 200,
   textoCorto: 200,

@@ -78,6 +78,32 @@ En *Gestión de tareas* (por fase o en «Todas»):
 
 ![Filtros y lista completa](docs/capturas/tareas-filtros.png)
 
+### Importar y exportar en Excel
+
+En *Gestión de tareas*, el botón **Excel** de cada mejora o proyecto ofrece:
+
+- **Exportar tareas** (cualquier rol con acceso): todas las tareas con sus columnas, incluidas *Avance esperado* y
+  *Desviación* calculadas a la fecha de hoy, y una hoja *Resumen* con totales por fase.
+- **Descargar plantilla** (Responsable o Administrador): un `.xlsx` generado al momento con las mismas columnas que la
+  tabla de tareas y en el mismo orden (Tarea, Fase, Estado, Fecha inicio, Fecha fin, columnas personalizadas y, si
+  aplica, Avance real). Las columnas calculadas no se incluyen. Trae una hoja de *Instrucciones* breve, encabezados
+  obligatorios en magenta y listas desplegables y validaciones de Excel (fases, estados, listas, personas del equipo,
+  Sí/No, fechas y rangos numéricos).
+- **Importar tareas** (Responsable o Administrador): se sube el archivo, el servidor lo **valida** y muestra filas leídas,
+  filas listas, los **errores** (fila, columna y motivo) y los **avisos** (redondeos, posibles duplicados, columnas
+  desconocidas). Solo se puede confirmar si no hay errores, y la importación es **todo o nada** (una transacción).
+  Solo agrega tareas: no modifica ni borra las existentes.
+
+Validación por tipo: números enteros y decimales (redondeo con aviso, punto o coma decimal; «1.500» se rechaza por
+ambiguo), moneda (acepta `$` y separadores en formato «1,234.56» o «1.234,56»), porcentaje (0–100 o celda con formato
+%), duración ≥ 0, fechas (celda de fecha, `dd/mm/aaaa` o `aaaa-mm-dd`; fin no anterior al inicio), listas (por su
+texto), check (Sí/No, X, Verdadero/Falso), usuario (miembro del equipo por nombre o usuario) y texto (máx. 4000).
+Límites: 3 MB y 2000 filas por archivo. El archivo exportado también se puede volver a importar.
+
+![Menú Excel](docs/capturas/excel-menu.png)
+
+![Validación antes de importar](docs/capturas/excel-importar.png)
+
 ### Tarjetas de la vista principal
 
 Cada tarjeta muestra el tipo (Mejora, Proyecto, Seguimiento de actividades o Personalizado), el estado, el equipo,
@@ -187,4 +213,5 @@ mejoras (tipo: mejora | proyecto | seguimiento | blanco, columnas_gestion)
 - Mejoras: `GET /api/mejoras?hoy=AAAA-MM-DD` · `POST /api/mejoras` (nombre, tipo, fases, columnas, columnas_gestion, miembros) · `GET/PATCH/DELETE /api/mejoras/:id`
 - Fases: `PUT /api/mejoras/:id/fases` (estructura completa: renombrar, agregar, eliminar, reordenar) · `PATCH /api/mejoras/:id/fases/:faseId` · `PUT /api/mejoras/:id/fases/:faseId/orden`
 - Tareas, columnas y riesgos: `POST/PATCH/DELETE /api/mejoras/:id/{tareas|columnas|riesgos}[/:sub]` · `PUT /api/mejoras/:id/columnas/orden`
+- Excel: `GET /api/mejoras/:id/excel/plantilla` · `GET /api/mejoras/:id/excel/exportar?hoy=AAAA-MM-DD` · `POST /api/mejoras/:id/excel/importar` (`{ archivo: base64, confirmar }`: sin confirmar solo valida)
 - Salud: `GET /api/salud`

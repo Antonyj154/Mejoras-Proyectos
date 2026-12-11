@@ -1,6 +1,6 @@
 /** Validaciones compartidas entre cliente y servidor (zod). */
 import { z } from 'zod';
-import { ESTADOS_MEJORA, ESTADOS_TAREA, LIMITES, ROLES, ROLES_MEJORA, TIPOS_COLUMNA, TIPOS_MEJORA } from './constants';
+import { ESTADOS_MEJORA, ESTADOS_TAREA, LIMITES, TAMANO_MAXIMO_EXCEL, ROLES, ROLES_MEJORA, TIPOS_COLUMNA, TIPOS_MEJORA } from './constants';
 import { problemaClave } from './usuarios';
 import { esFechaValida } from './logic';
 
@@ -184,3 +184,13 @@ export const cambiarClaveSchema = z
   })
   .strict()
   .refine((v) => v.actual !== v.nueva, { message: 'La nueva contraseña debe ser distinta de la actual', path: ['nueva'] });
+
+/** Importación de tareas desde Excel: el archivo .xlsx viaja en base64 dentro del JSON. */
+export const importarExcelSchema = z.object({
+  archivo: z
+    .string({ message: 'Falta el archivo' })
+    .min(1, 'Falta el archivo')
+    .max(Math.ceil((TAMANO_MAXIMO_EXCEL * 4) / 3) + 16, 'El archivo supera los 3 MB'),
+  /** false: solo valida y devuelve el resumen. true: valida e importa si no hay errores. */
+  confirmar: z.boolean().default(false),
+});

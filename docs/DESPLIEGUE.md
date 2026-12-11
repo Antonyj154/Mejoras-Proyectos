@@ -173,6 +173,9 @@ que ya arrancó no lo vuelve a intentar. Solo ocurre si no queda ningún adminis
 - El límite de intentos de login vive en la memoria de cada instancia. No se comparte entre
   instancias y no tumba el proceso: la lista no pasa de 10 000 claves.
 - Supabase pausa los proyectos gratuitos tras una semana sin uso. Se reactivan desde el panel.
+- Excel (importar/exportar): se genera y se lee en memoria dentro de la misma función, sin archivos temporales ni
+  servicios externos. El archivo viaja en base64 dentro del JSON (máx. 3 MB ≈ 4 MB en base64), por debajo del límite
+  de 4,5 MB del cuerpo de una petición en Vercel. No requiere variables ni configuración adicional.
 - Respaldo manual:
 
 ```bash
@@ -185,6 +188,7 @@ pg_dump "$DATABASE_URL" --no-owner --format=custom --file=respaldo-mgi.dump
 - [ ] `/api/salud` responde `{"ok":true}`.
 - [ ] `admin` entra, cambia su clave y ve **Usuarios**.
 - [ ] Una ruta como `/registro` abre la interfaz, no un 404 de Vercel.
+- [ ] En *Gestión de tareas* → **Excel**, la plantilla se descarga y un archivo de prueba se valida e importa.
 - [ ] En Supabase → Table Editor las tablas tienen RLS activo.
 - [ ] Con la clave `anon` no se leen datos:
 
