@@ -5,7 +5,10 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "regions": ["iad1"],
-  "rewrites": [{ "source": "/((?!api/).*)", "destination": "/index.html" }],
+  "rewrites": [
+    { "source": "/api/(.*)", "destination": "/api?__ruta=$1" },
+    { "source": "/((?!api/).*)", "destination": "/index.html" }
+  ],
   "headers": [
     {
       "source": "/((?!api/).*)",
@@ -21,7 +24,7 @@
     }
   ],
   "functions": {
-    "api/[...path].js": {
+    "api/index.js": {
       "includeFiles": "supabase/migrations/**/*.sql",
       "excludeFiles": "node_modules/@electric-sql/**"
     }
